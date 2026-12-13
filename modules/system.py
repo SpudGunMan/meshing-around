@@ -580,27 +580,38 @@ def decimal_to_hex(decimal_number):
 
 def get_name_from_number(number, type='long', nodeInt=1):
     interface = globals()[f'interface{nodeInt}']
-    name = ""
-    
+    hex_fallback = str(decimal_to_hex(number))
+
     for node in interface.nodes.values():
-        if number == node['num']:
+        if number == node.get('num'):
+            user = node.get('user') or {}
+            if not isinstance(user, dict):
+                return hex_fallback
             if type == 'long':
-                name = node['user']['longName']
+                name = user.get('longName')
+            else:  # short
+                name = user.get('shortName')
+            if name:
                 return name
-            elif type == 'short':
-                name = node['user']['shortName']
-                return name
-        else:
-            name =  str(decimal_to_hex(number))  # If name not found, use the ID as string
-    return name
+            # incomplete user data — fall back
+            return hex_fallback
+
+    return hex_fallback
 
 def get_num_from_short_name(short_name, nodeInt=1):
     # First, search the specified interface
     interface = globals()[f'interface{nodeInt}']
     logger.debug(f"System: Checking Node Number from Short Name: {short_name} on Device: {nodeInt}")
     for node in interface.nodes.values():
-        if short_name == node['user']['shortName'] or str(short_name).lower() == node['user']['shortName'].lower():
-            return node['num']
+        user = node.get('user') or {}
+        if not isinstance(user, dict):
+            continue
+        node_short_name = user.get('shortName')
+        if node_short_name and (
+            str(short_name) == str(node_short_name)
+            or str(short_name).lower() == str(node_short_name).lower()
+        ):
+            return node.get('num')
 
     # If not found, search all other enabled interfaces
     for iface_num in range(1, 10):
@@ -609,9 +620,16 @@ def get_num_from_short_name(short_name, nodeInt=1):
         if globals().get(f'interface{iface_num}_enabled'):
             other_interface = globals().get(f'interface{iface_num}')
             for node in other_interface.nodes.values():
-                if short_name == node['user']['shortName'] or str(short_name).lower() == node['user']['shortName'].lower():
-                    logger.debug(f"System: Found Device:{iface_num} Node:{node['user']['shortName']}")
-                    return node['num']
+                user = node.get('user') or {}
+                if not isinstance(user, dict):
+                    continue
+                node_short_name = user.get('shortName')
+                if node_short_name and (
+                    str(short_name) == str(node_short_name)
+                    or str(short_name).lower() == str(node_short_name).lower()
+                ):
+                    logger.debug(f"System: Found Device:{iface_num} Node:{node_short_name}")
+                    return node.get('num')
 
     # !hex node IDs
     if str(short_name).startswith("!"):
@@ -633,8 +651,9 @@ def get_node_list(nodeInt=1):
     if interface.nodes:
         for node in interface.nodes.values():
             # ignore own
-            if all(node['num'] != globals().get(f'myNodeNum{i}') for i in range(1, 10)):
-                node_name = get_name_from_number(node['num'], 'short', nodeInt)
+            node_num = node.get('num')
+            if node_num is not None and all(node_num != globals().get(f'myNodeNum{i}') for i in range(1, 10)):
+                node_name = get_name_from_number(node_num, 'short', nodeInt)
                 snr = node.get('snr', 0)
 
                 # issue where lastHeard is not always present
