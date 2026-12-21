@@ -59,7 +59,7 @@ class TestBot(unittest.TestCase):
         # Example test case
         self.assertEqual(1 + 1, 2)
 
-    def test_get_NOAAtide_openwaters_returns_next_extreme_only(self):
+    def test_get_NOAAtide_openwaters_matches_noaa_format(self):
         from datetime import datetime, timedelta, timezone
         from unittest.mock import Mock, patch
         from modules.locationdata import get_NOAAtide
@@ -94,8 +94,13 @@ class TestBot(unittest.TestCase):
         ):
             result = get_NOAAtide(45.0, -123.0)
 
-        expected_time = (now + timedelta(hours=1)).strftime("%Y-%m-%d High %H:%M")
-        self.assertEqual(result, f"Tide {expected_time}, 10.9")
+        expected = "\n".join([
+            f"Tide Data for {(now - timedelta(hours=1)).strftime('%Y-%m-%d')}",
+            f"L {(now - timedelta(hours=1)).strftime('%H:%M')}, -1.024",
+            f"H {(now + timedelta(hours=1)).strftime('%H:%M')}, 10.852",
+            f"L {(now + timedelta(hours=6)).strftime('%H:%M')}, 8.316",
+        ])
+        self.assertEqual(result, expected)
 
     def test_get_name_from_number_handles_incomplete_node(self):
         from types import SimpleNamespace
