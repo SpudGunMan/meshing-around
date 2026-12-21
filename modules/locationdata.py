@@ -245,6 +245,49 @@ def get_NOAAtide(lat=0, lon=0):
     if float(lat) == 0 and float(lon) == 0:
         lat = my_settings.latitudeValue
         lon = my_settings.longitudeValue
+    if not my_settings.useNOAAtide:
+        units = "meters" if my_settings.use_metric else "feet"
+        openwaters_url = (
+            "https://api.openwaters.io/tides/extremes?latitude="
+            + str(lat)
+            + "&longitude="
+            + str(lon)
+            + "&units="
+            + units
+        )
+        headers = {"User-Agent": "meshing-around/1.0 (https://github.com/SpudGunMan/meshing-around)"}
+        try:
+            tide_data = requests.get(openwaters_url, headers=headers, timeout=my_settings.urlTimeoutSeconds)
+            if not tide_data.ok:
+                logger.error("Location:Error fetching tide data from OpenWaters")
+                return my_settings.ERROR_FETCHING_DATA
+            tide_json = tide_data.json()
+        except (requests.exceptions.RequestException, json.JSONDecodeError):
+            logger.error("Location:Error fetching tide data from OpenWaters")
+            return my_settings.ERROR_FETCHING_DATA
+
+        if not tide_json.get("extremes"):
+            logger.error("Location:No tide station found")
+            return "No tide station found with info provided"
+
+        tide_table = ""
+        try:
+            for tide in tide_json["extremes"]:
+                tide_dt = datetime.fromisoformat(tide["time"].replace("Z", "+00:00"))
+                if not tide_table:
+                    tide_table = "Tide Data for " + tide_dt.strftime("%Y-%m-%d") + "\n"
+
+                if my_settings.zuluTime:
+                    tide_time = tide_dt.strftime("%H:%M")
+                else:
+                    tide_time = tide_dt.strftime("%I:%M %p").lstrip("0")
+                tide_type = "High" if tide.get("high") else "Low"
+                tide_table += tide_type + " " + tide_time + ", " + str(tide["level"]) + "\n"
+        except (KeyError, TypeError, ValueError):
+            logger.error("Location:Malformed tide data from OpenWaters")
+            return my_settings.ERROR_FETCHING_DATA
+        return tide_table[:-1]
+
     station_lookup_url = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/tidepredstations.json?lat=" + str(lat) + "&lon=" + str(lon) + "&radius=50"
     try:
         station_data = requests.get(station_lookup_url, timeout=my_settings.urlTimeoutSeconds)

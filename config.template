@@ -249,6 +249,8 @@ enableExtraLocationWx = False
 
 # NOAA Coastal Data Enable NOAA Coastal Waters Forecasts and Tide
 coastalEnabled = False
+# if useNOAAtide is false uses https://openwaters.io/api/tides/ with new global dataset
+useNOAAtide = True
 # Find the correct costal weather directory at https://tgftp.nws.noaa.gov/data/forecasts/marine/coastal/
 # pz = Puget Sound, ph = Honolulu HI, gm = Florida Keys, pk = Alaska
 # this map can help https://www.weather.gov/marine select location and then look at the 'Forecast-by-Zone Map'
