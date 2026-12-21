@@ -59,6 +59,73 @@ class TestBot(unittest.TestCase):
         # Example test case
         self.assertEqual(1 + 1, 2)
 
+    def test_get_NOAAtide_openwaters_matches_noaa_format(self):
+        from datetime import datetime, timedelta
+        from unittest.mock import Mock, patch
+        from modules.locationdata import get_NOAAtide
+        import modules.locationdata as locationdata
+
+        local_now = datetime.now().astimezone()
+        local_timezone = local_now.tzinfo
+        today = local_now.date()
+        extremes = [
+            {
+                "time": datetime(
+                    today.year, today.month, today.day, 1, 15,
+                    tzinfo=local_timezone,
+                ).isoformat(),
+                "high": False,
+                "level": -1.024336,
+            },
+            {
+                "time": datetime(
+                    today.year, today.month, today.day, 7, 30,
+                    tzinfo=local_timezone,
+                ).isoformat(),
+                "high": True,
+                "level": 10.851647,
+            },
+            {
+                "time": datetime(
+                    today.year, today.month, today.day, 23, 45,
+                    tzinfo=local_timezone,
+                ).isoformat(),
+                "high": False,
+                "level": 8.316477,
+            },
+            {
+                "time": datetime(
+                    (today + timedelta(days=1)).year,
+                    (today + timedelta(days=1)).month,
+                    (today + timedelta(days=1)).day,
+                    0, 55,
+                    tzinfo=local_timezone,
+                ).isoformat(),
+                "high": True,
+                "level": 12.111140,
+            },
+        ]
+        response = Mock(ok=True)
+        response.json.return_value = {
+            "extremes": extremes,
+        }
+
+        with (
+            patch.object(locationdata.requests, "get", return_value=response),
+            patch.object(locationdata.my_settings, "useNOAAtide", False),
+            patch.object(locationdata.my_settings, "zuluTime", True),
+            patch.object(locationdata.my_settings, "use_metric", False),
+        ):
+            result = get_NOAAtide(45.0, -123.0)
+
+        expected = "\n".join([
+            f"Tide Data for {today.strftime('%Y-%m-%d')}",
+            "L 01:15, -1.024",
+            "H 07:30, 10.852",
+            "L 23:45, 8.316",
+        ])
+        self.assertEqual(result, expected)
+
     def test_get_name_from_number_handles_incomplete_node(self):
         from types import SimpleNamespace
         import modules.system as system_module

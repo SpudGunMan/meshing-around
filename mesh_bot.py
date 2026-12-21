@@ -2025,6 +2025,8 @@ def handle_boot(mesh=True):
             
             if my_settings.coastalEnabled:
                 logger.debug("System: Coastal Forecast and Tide Enabled!")
+                if not my_settings.useNOAAtide:
+                    logger.debug("System: Coastal Forecast and Tide using OpenWaters API")
             
             if games_enabled:
                 logger.debug("System: Games Enabled!")

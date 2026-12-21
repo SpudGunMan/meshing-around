@@ -346,7 +346,7 @@ The system uses SQLite with four tables:
 | `wxa`        | NOAA weather alerts (summary)                           |
 | `wxalert`    | NOAA weather alerts (detailed/expanded)                 |
 | `mwx`        | NOAA Coastal Marine Forecast                            |
-| `tide`       | NOAA tide information                                   |
+| `tide`       | Tide information (NOAA or OpenWaters)                  |
 | `riverflow`  | NOAA river flow information                             |
 | `earthquake` | USGS earthquake information                             |
 | `valert`     | USGS volcano alerts                                     |
@@ -592,7 +592,7 @@ Just say "Hey Chirpy..." followed by one of the supported commands:
 | `moon`        | Returns moonrise/set and phase info         |
 | `daylight`    | Returns sunrise/sunset times                |
 | `river`       | Returns NOAA river flow info                |
-| `tide`        | Returns NOAA tide information               |
+| `tide`        | Returns tide information                    |
 | `satellite`   | Returns satellite pass info                 |
 
 Enable and configure VOX features in the `[vox]` section of `config.ini`.
@@ -1163,6 +1163,7 @@ fuzzItAll = False
 UseMeteoWxAPI = True
 
 coastalEnabled = False # NOAA Coastal Data Enable NOAA Coastal Waters Forecasts and Tide
+useNOAAtide = True # set False to use OpenWaters tide API
 # Find the correct coastal weather directory at https://tgftp.nws.noaa.gov/data/forecasts/marine/coastal/
 # this map can help https://www.weather.gov/marine select location and then look at the 'Forecast-by-Zone Map'
 myCoastalZone = https://tgftp.nws.noaa.gov/data/forecasts/marine/coastal/pz/pzz135.txt # myCoastalZone is the .txt file with the forecast data
