@@ -59,6 +59,44 @@ class TestBot(unittest.TestCase):
         # Example test case
         self.assertEqual(1 + 1, 2)
 
+    def test_get_NOAAtide_openwaters_returns_next_extreme_only(self):
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import Mock, patch
+        from modules.locationdata import get_NOAAtide
+        import modules.locationdata as locationdata
+
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        extremes = [
+            {
+                "time": (now - timedelta(hours=1)).isoformat().replace("+00:00", "Z"),
+                "high": False,
+                "level": -1.024336,
+            },
+            {
+                "time": (now + timedelta(hours=1)).isoformat().replace("+00:00", "Z"),
+                "high": True,
+                "level": 10.851647,
+            },
+            {
+                "time": (now + timedelta(hours=6)).isoformat().replace("+00:00", "Z"),
+                "high": False,
+                "level": 8.316477,
+            },
+        ]
+        response = Mock(ok=True)
+        response.json.return_value = {"extremes": extremes}
+
+        with (
+            patch.object(locationdata.requests, "get", return_value=response),
+            patch.object(locationdata.my_settings, "useNOAAtide", False),
+            patch.object(locationdata.my_settings, "zuluTime", True),
+            patch.object(locationdata.my_settings, "use_metric", False),
+        ):
+            result = get_NOAAtide(45.0, -123.0)
+
+        expected_time = (now + timedelta(hours=1)).strftime("%Y-%m-%d High %H:%M")
+        self.assertEqual(result, f"Tide {expected_time}, 10.9")
+
     def test_get_name_from_number_handles_incomplete_node(self):
         from types import SimpleNamespace
         import modules.system as system_module
