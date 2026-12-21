@@ -60,31 +60,55 @@ class TestBot(unittest.TestCase):
         self.assertEqual(1 + 1, 2)
 
     def test_get_NOAAtide_openwaters_matches_noaa_format(self):
-        from datetime import datetime, timedelta, timezone
+        from datetime import datetime, timedelta
         from unittest.mock import Mock, patch
         from modules.locationdata import get_NOAAtide
         import modules.locationdata as locationdata
 
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        local_now = datetime.now().astimezone()
+        local_timezone = local_now.tzinfo
+        today = local_now.date()
         extremes = [
             {
-                "time": (now - timedelta(hours=1)).isoformat().replace("+00:00", "Z"),
+                "time": datetime(
+                    today.year, today.month, today.day, 1, 15,
+                    tzinfo=local_timezone,
+                ).isoformat(),
                 "high": False,
                 "level": -1.024336,
             },
             {
-                "time": (now + timedelta(hours=1)).isoformat().replace("+00:00", "Z"),
+                "time": datetime(
+                    today.year, today.month, today.day, 7, 30,
+                    tzinfo=local_timezone,
+                ).isoformat(),
                 "high": True,
                 "level": 10.851647,
             },
             {
-                "time": (now + timedelta(hours=6)).isoformat().replace("+00:00", "Z"),
+                "time": datetime(
+                    today.year, today.month, today.day, 23, 45,
+                    tzinfo=local_timezone,
+                ).isoformat(),
                 "high": False,
                 "level": 8.316477,
             },
+            {
+                "time": datetime(
+                    (today + timedelta(days=1)).year,
+                    (today + timedelta(days=1)).month,
+                    (today + timedelta(days=1)).day,
+                    0, 55,
+                    tzinfo=local_timezone,
+                ).isoformat(),
+                "high": True,
+                "level": 12.111140,
+            },
         ]
         response = Mock(ok=True)
-        response.json.return_value = {"extremes": extremes}
+        response.json.return_value = {
+            "extremes": extremes,
+        }
 
         with (
             patch.object(locationdata.requests, "get", return_value=response),
@@ -95,10 +119,10 @@ class TestBot(unittest.TestCase):
             result = get_NOAAtide(45.0, -123.0)
 
         expected = "\n".join([
-            f"Tide Data for {(now - timedelta(hours=1)).strftime('%Y-%m-%d')}",
-            f"L {(now - timedelta(hours=1)).strftime('%H:%M')}, -1.024",
-            f"H {(now + timedelta(hours=1)).strftime('%H:%M')}, 10.852",
-            f"L {(now + timedelta(hours=6)).strftime('%H:%M')}, 8.316",
+            f"Tide Data for {today.strftime('%Y-%m-%d')}",
+            "L 01:15, -1.024",
+            "H 07:30, 10.852",
+            "L 23:45, 8.316",
         ])
         self.assertEqual(result, expected)
 

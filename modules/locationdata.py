@@ -8,7 +8,7 @@ import requests # pip install requests
 import bs4 as bs # pip install beautifulsoup4
 import xml.dom.minidom # used for parsing XML
 import xml.parsers.expat # used for parsing XML
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from modules.log import logger
 import modules.settings as my_settings
 import math
@@ -247,6 +247,11 @@ def get_NOAAtide(lat=0, lon=0):
         lon = my_settings.longitudeValue
     if not my_settings.useNOAAtide:
         units = "meters" if my_settings.use_metric else "feet"
+        local_now = datetime.now().astimezone()
+        local_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+        local_end = local_start + timedelta(days=1)
+        start = local_start.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        end = local_end.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         openwaters_url = (
             "https://api.openwaters.io/tides/extremes?latitude="
             + str(lat)
@@ -254,6 +259,10 @@ def get_NOAAtide(lat=0, lon=0):
             + str(lon)
             + "&units="
             + units
+            + "&start="
+            + start
+            + "&end="
+            + end
         )
         headers = {"User-Agent": "meshing-around/1.0 (https://github.com/SpudGunMan/meshing-around)"}
         try:
@@ -272,8 +281,12 @@ def get_NOAAtide(lat=0, lon=0):
 
         tide_table = ""
         try:
+            local_today = local_now.date()
             for tide in tide_json["extremes"]:
                 tide_dt = datetime.fromisoformat(tide["time"].replace("Z", "+00:00"))
+                tide_dt = tide_dt.astimezone()
+                if tide_dt.date() != local_today:
+                    continue
                 if not tide_table:
                     tide_table = "Tide Data for " + tide_dt.strftime("%Y-%m-%d") + "\n"
 
@@ -288,6 +301,9 @@ def get_NOAAtide(lat=0, lon=0):
         except (KeyError, TypeError, ValueError, IndexError):
             logger.error("Location:Malformed tide data from OpenWaters")
             return my_settings.ERROR_FETCHING_DATA
+        if not tide_table:
+            logger.error("Location:No tide data for current local date from OpenWaters")
+            return "No tide data for current local date"
         return tide_table[:-1]
 
     station_lookup_url = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/tidepredstations.json?lat=" + str(lat) + "&lon=" + str(lon) + "&radius=50"
