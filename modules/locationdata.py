@@ -248,10 +248,9 @@ def get_NOAAtide(lat=0, lon=0):
     if not my_settings.useNOAAtide:
         units = "meters" if my_settings.use_metric else "feet"
         local_now = datetime.now().astimezone()
-        local_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
-        local_end = local_start + timedelta(days=1)
-        start = local_start.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        end = local_end.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now_utc = datetime.now(timezone.utc)
+        start = (now_utc - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        end = (now_utc + timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
         openwaters_url = (
             "https://api.openwaters.io/tides/extremes?latitude="
             + str(lat)
