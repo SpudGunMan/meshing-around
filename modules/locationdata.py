@@ -27,13 +27,15 @@ def where_am_i(lat=0, lon=0, short=False, zip=False):
         logger.error("Location: No GPS data, try sending location")
         return my_settings.NO_DATA_NOGPS
     
+    coordinates = f"{lat}, {lon}"
+
     # initialize Nominatim API
     geolocator = Nominatim(user_agent="mesh-bot")
     
     try:
         # Nomatim API call to get address
         if short:
-            location = geolocator.reverse(lat + ", " + lon)
+            location = geolocator.reverse(coordinates)
             address = location.raw['address']
             region = 'Province' if address.get('country_code', '').lower() == 'ca' else 'State'
             whereIam = f"City: {address.get('city', '')}. {region}: {address.get('state', '')}. County: {address.get('county', '')}. Country: {address.get('country', '')}."
@@ -41,13 +43,13 @@ def where_am_i(lat=0, lon=0, short=False, zip=False):
         
         if zip:
             # return a string with zip code only
-            location = geolocator.reverse(str(lat) + ", " + str(lon))
+            location = geolocator.reverse(coordinates)
             whereIam = location.raw['address'].get('postcode', '')
             return whereIam
         
         if float(lat) == my_settings.latitudeValue and float(lon) == my_settings.longitudeValue:
             # redacted address when no GPS and using default location
-            location = geolocator.reverse(str(lat) + ", " + str(lon))
+            location = geolocator.reverse(coordinates)
             address = location.raw['address']
             address_components = {
                 'city': 'City',
@@ -58,7 +60,7 @@ def where_am_i(lat=0, lon=0, short=False, zip=False):
             }
             whereIam += ', '.join([f"{label}: {address.get(component, '')}" for component, label in address_components.items() if component in address])
         else:
-            location = geolocator.reverse(lat + ", " + lon)
+            location = geolocator.reverse(coordinates)
             address = location.raw['address']
             address_components = {
                 'house_number': 'Number',
@@ -73,7 +75,7 @@ def where_am_i(lat=0, lon=0, short=False, zip=False):
             whereIam += f", Grid: " + grid
         return whereIam
     except Exception as e:
-        logger.debug("Location:Error fetching location data with whereami, likely network error")
+        logger.debug(f"Location:Error fetching location data with whereami: {e}")
         return my_settings.ERROR_FETCHING_DATA
     
 def getRepeaterBook(lat=0, lon=0):
