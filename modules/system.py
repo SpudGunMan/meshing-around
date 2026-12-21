@@ -264,7 +264,7 @@ if football_enabled:
     trap_list = trap_list + ("football",)
     games_enabled = True
 
-if yatz_enabled:
+if globals().get("yatz_enabled", True):
     from modules.games.yatz import yatz # text-only Yahtzee-style game
     trap_list = trap_list + ("yatz",)
     games_enabled = True
@@ -300,7 +300,7 @@ if games_enabled is True:
         gamesCmdList += "battleship, "
     if football_enabled:
         gamesCmdList += "football, "
-    if yatz_enabled:
+    if globals().get("yatz_enabled", True):
         gamesCmdList += "yatz, "
     if lunarlander_enabled:
         gamesCmdList += "lunarLander, "
