@@ -59,6 +59,49 @@ class TestBot(unittest.TestCase):
         # Example test case
         self.assertEqual(1 + 1, 2)
 
+    def test_get_name_from_number_handles_incomplete_node(self):
+        from types import SimpleNamespace
+        import modules.system as system_module
+
+        original_interface = getattr(system_module, 'interface1', None)
+        try:
+            interface1 = SimpleNamespace(nodes={
+                '!00000001': {'num': 1},
+                '!00000002': {'num': 2, 'user': {'longName': 'Test Node'}},
+            })
+            system_module.interface1 = interface1
+
+            self.assertEqual(get_name_from_number(1, 'short', 1), '!00000001')
+            self.assertEqual(get_name_from_number(2, 'long', 1), 'Test Node')
+            self.assertEqual(get_name_from_number(3, 'short', 1), '!00000003')
+        finally:
+            if original_interface is None:
+                if hasattr(system_module, 'interface1'):
+                    del system_module.interface1
+            else:
+                system_module.interface1 = original_interface
+
+    def test_get_num_from_short_name_handles_incomplete_nodes(self):
+        from types import SimpleNamespace
+        import modules.system as system_module
+
+        original_interface = getattr(system_module, 'interface1', None)
+        try:
+            interface1 = SimpleNamespace(nodes={
+                '!00000001': {'num': 1},
+                '!00000002': {'num': 2, 'user': {'shortName': 'TEST'}},
+            })
+            system_module.interface1 = interface1
+
+            self.assertEqual(get_num_from_short_name('missing', 1), 0)
+            self.assertEqual(get_num_from_short_name('test', 1), 2)
+        finally:
+            if original_interface is None:
+                if hasattr(system_module, 'interface1'):
+                    del system_module.interface1
+            else:
+                system_module.interface1 = original_interface
+
     def test_load_bbsdb(self):
         from bbstools import load_bbsdb
         test_load = load_bbsdb()
