@@ -8,6 +8,8 @@ import time
 import asyncio
 import random
 import base64
+import os
+import json
 # not ideal but needed?
 import contextlib # for suppressing output on watchdog
 import io # for suppressing output on watchdog
@@ -1351,15 +1353,68 @@ last_alerts = {
     "volcano": {"time": 0, "message": ""},
     "ec": {"time": 0, "message": ""},
 }
+last_alerts_file = "data/last_alerts.json"
+last_alerts_ttl_seconds = 48 * 60 * 60
+
+def load_last_alerts():
+    now = time.time()
+    try:
+        with open(last_alerts_file, "r", encoding="utf-8") as file:
+            data = json.load(file)
+    except FileNotFoundError:
+        return
+    except (OSError, json.JSONDecodeError) as e:
+        logger.warning(f"System: Failed to load {last_alerts_file}: {e}")
+        return
+
+    if not isinstance(data, dict):
+        logger.warning(f"System: Ignoring {last_alerts_file}, expected object at top level")
+        return
+
+    for alert_type in last_alerts:
+        alert_data = data.get(alert_type)
+        if not isinstance(alert_data, dict):
+            continue
+        message = alert_data.get("message")
+        alert_time = alert_data.get("time")
+        if isinstance(message, str) and isinstance(alert_time, (int, float)):
+            alert_time = float(alert_time)
+            if (now - alert_time) <= last_alerts_ttl_seconds:
+                last_alerts[alert_type]["message"] = message
+                last_alerts[alert_type]["time"] = alert_time
+
+def save_last_alerts():
+    temp_file = f"{last_alerts_file}.tmp"
+    try:
+        directory = os.path.dirname(last_alerts_file)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
+        with open(temp_file, "w", encoding="utf-8") as file:
+            json.dump(last_alerts, file, ensure_ascii=False)
+        os.replace(temp_file, last_alerts_file)
+    except OSError as e:
+        logger.warning(f"System: Failed to save {last_alerts_file}: {e}")
+        with contextlib.suppress(OSError):
+            os.remove(temp_file)
+
 def should_send_alert(alert_type, new_message, min_interval=1):
     now = time.time()
-    last = last_alerts[alert_type]
+    last = last_alerts.get(alert_type)
+    if last is None:
+        last_alerts[alert_type] = {"time": 0, "message": ""}
+        last = last_alerts[alert_type]
+    stale_alert = (now - last["time"]) > last_alerts_ttl_seconds
     # Only send if enough time has passed AND the message is different
-    if (now - last["time"]) > min_interval and new_message != last["message"]:
-        last_alerts[alert_type]["time"] = now
-        last_alerts[alert_type]["message"] = new_message
-        return True
-    return False
+    return (now - last["time"]) > min_interval and (new_message != last["message"] or stale_alert)
+
+def update_last_alert(alert_type, message):
+    if alert_type not in last_alerts:
+        last_alerts[alert_type] = {"time": 0, "message": ""}
+    last_alerts[alert_type]["time"] = time.time()
+    last_alerts[alert_type]["message"] = message
+    save_last_alerts()
+
+load_last_alerts()
 
 def handleAlertBroadcast(deviceID=1):
     try:
@@ -1372,7 +1427,8 @@ def handleAlertBroadcast(deviceID=1):
             overdueAlerts = format_overdue_alert()
             if overdueAlerts:
                 if should_send_alert("overdue", overdueAlerts, min_interval=300): # 5 minutes interval for overdue alerts
-                    send_message(overdueAlerts, emergency_responder_alert_channel, 0, emergency_responder_alert_interface)
+                    if send_message(overdueAlerts, emergency_responder_alert_channel, 0, emergency_responder_alert_interface):
+                        update_last_alert("overdue", overdueAlerts)
 
         # Only allow API call every alert_duration minutes at xx:00, xx:20, xx:40
         if not (clock.minute % alert_duration == 0 and clock.second <= 17):
@@ -1406,15 +1462,20 @@ def handleAlertBroadcast(deviceID=1):
         for alert_type, alert_msg, enabled in alert_types:
             if enabled and alert_msg and NO_ALERTS not in alert_msg and ERROR_FETCHING_DATA not in alert_msg:
                 if should_send_alert(alert_type, alert_msg):
+                    sent_alert = False
                     logger.debug(f"System: Sending {alert_type} alert to emergency responder channel {emergency_responder_alert_channel}")
-                    send_message(alert_msg, emergency_responder_alert_channel, 0, emergency_responder_alert_interface)
-                if eAlertBroadcastChannel:
-                    for ch in eAlertBroadcastChannel:
-                        ch = ch.strip()
-                        if ch:
-                            logger.debug(f"System: Sending {alert_type} alert to aux channel {ch}")
-                            time.sleep(splitDelay)
-                            send_message(alert_msg, int(ch), 0, emergency_responder_alert_interface)
+                    if send_message(alert_msg, emergency_responder_alert_channel, 0, emergency_responder_alert_interface):
+                        sent_alert = True
+                    if eAlertBroadcastChannel:
+                        for ch in eAlertBroadcastChannel:
+                            ch = ch.strip()
+                            if ch:
+                                logger.debug(f"System: Sending {alert_type} alert to aux channel {ch}")
+                                time.sleep(splitDelay)
+                                if send_message(alert_msg, int(ch), 0, emergency_responder_alert_interface):
+                                    sent_alert = True
+                    if sent_alert:
+                        update_last_alert(alert_type, alert_msg)
     except Exception as e:
         logger.error(f"System: Error in handleAlertBroadcast: {e}")
     return False
