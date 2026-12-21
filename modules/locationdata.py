@@ -8,7 +8,7 @@ import requests # pip install requests
 import bs4 as bs # pip install beautifulsoup4
 import xml.dom.minidom # used for parsing XML
 import xml.parsers.expat # used for parsing XML
-from datetime import datetime
+from datetime import datetime, timezone
 from modules.log import logger
 import modules.settings as my_settings
 import math
@@ -270,23 +270,35 @@ def get_NOAAtide(lat=0, lon=0):
             logger.error("Location:No tide station found")
             return "No tide station found with info provided"
 
-        tide_table = ""
         try:
+            tide_events = []
             for tide in tide_json["extremes"]:
                 tide_dt = datetime.fromisoformat(tide["time"].replace("Z", "+00:00"))
-                if not tide_table:
-                    tide_table = "Tide Data for " + tide_dt.strftime("%Y-%m-%d") + "\n"
+                if tide_dt.tzinfo is None:
+                    tide_dt = tide_dt.replace(tzinfo=timezone.utc)
+                tide_events.append((tide_dt, tide))
 
-                if my_settings.zuluTime:
-                    tide_time = tide_dt.strftime("%H:%M")
-                else:
-                    tide_time = tide_dt.strftime("%I:%M %p").lstrip("0")
-                tide_type = "High" if tide.get("high") else "Low"
-                tide_table += tide_type + " " + tide_time + ", " + str(tide["level"]) + "\n"
-        except (KeyError, TypeError, ValueError):
+            tide_events.sort(key=lambda event: event[0])
+            now = datetime.now(timezone.utc)
+            tide_dt, tide = next(
+                (event for event in tide_events if event[0] >= now),
+                tide_events[-1],
+            )
+
+            if my_settings.zuluTime:
+                tide_time = tide_dt.strftime("%H:%M")
+            else:
+                tide_time = tide_dt.strftime("%I:%M %p").lstrip("0")
+            tide_type = "High" if tide.get("high") else "Low"
+            tide_level = float(tide["level"])
+        except (KeyError, TypeError, ValueError, IndexError):
             logger.error("Location:Malformed tide data from OpenWaters")
             return my_settings.ERROR_FETCHING_DATA
-        return tide_table[:-1]
+
+        return (
+            f"Tide {tide_dt.strftime('%Y-%m-%d')} "
+            f"{tide_type} {tide_time}, {tide_level:.1f}"
+        )
 
     station_lookup_url = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/tidepredstations.json?lat=" + str(lat) + "&lon=" + str(lon) + "&radius=50"
     try:
